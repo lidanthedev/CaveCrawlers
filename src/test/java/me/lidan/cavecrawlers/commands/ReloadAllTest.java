@@ -36,7 +36,11 @@ class ReloadAllTest {
             when(addon.getName()).thenReturn("TestAddon");
             when(addon.getPluginMeta().getPluginDependencies()).thenReturn(List.of("CaveCrawlers"));
             when(addon.getPluginMeta().getPluginSoftDependencies()).thenReturn(List.of());
-            when(plugins.getPlugins()).thenReturn(new Plugin[]{addon});
+            var consumer = mock(Plugin.class, RETURNS_DEEP_STUBS);
+            when(consumer.getName()).thenReturn("ConsumerAddon");
+            when(consumer.getPluginMeta().getPluginDependencies()).thenReturn(List.of("CaveCrawlers", "TestAddon"));
+            when(consumer.getPluginMeta().getPluginSoftDependencies()).thenReturn(List.of());
+            when(plugins.getPlugins()).thenReturn(new Plugin[]{consumer, addon});
             var reloads = new ArrayList<String>();
             bukkit.when(() -> Bukkit.dispatchCommand(eq(console), anyString())).thenAnswer(invocation -> {
                 verify(first).showTitle(any(Title.class));
@@ -51,7 +55,9 @@ class ReloadAllTest {
             verify(second).showTitle(title.getValue());
             assertEquals("Game Updating", PlainTextComponentSerializer.plainText().serialize(title.getValue().title()));
             assertEquals(Duration.ofSeconds(5), title.getValue().times().stay());
-            assertEquals(List.of("plugman reload CaveCrawlers", "plugman reload TestAddon"), reloads);
+            // Addons disable consumers-first while the core database is still open, then reload providers-first.
+            assertEquals(List.of("plugman disable ConsumerAddon", "plugman disable TestAddon",
+                    "plugman reload CaveCrawlers", "plugman reload TestAddon", "plugman reload ConsumerAddon"), reloads);
             verifyNoInteractions(scheduler);
         }
     }

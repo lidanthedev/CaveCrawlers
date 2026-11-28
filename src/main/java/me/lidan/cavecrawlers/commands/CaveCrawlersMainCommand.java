@@ -276,6 +276,13 @@ public class CaveCrawlersMainCommand {
     }
 
     private void reloadAddonsInternal(CommandSender sender) {
+        for (String name : addonReloadOrder()) {
+            Bukkit.dispatchCommand(getConsoleSender(), "plugman reload " + name);
+            sender.sendMessage(ChatColor.GREEN + name + " reloaded!");
+        }
+    }
+
+    private List<String> addonReloadOrder() {
         Map<String, List<String>> dependencies = new LinkedHashMap<>();
         for (Plugin plugin : Bukkit.getPluginManager().getPlugins()) {
             var meta = plugin.getPluginMeta();
@@ -286,10 +293,7 @@ public class CaveCrawlersMainCommand {
                 dependencies.put(plugin.getName(), required);
             }
         }
-        for (String name : PluginReloadOrder.ordered(dependencies)) {
-            Bukkit.dispatchCommand(getConsoleSender(), "plugman reload " + name);
-            sender.sendMessage(ChatColor.GREEN + name + " reloaded!");
-        }
+        return PluginReloadOrder.ordered(dependencies);
     }
 
     @Subcommand("reload all")
@@ -303,6 +307,10 @@ public class CaveCrawlersMainCommand {
                 Title.Times.times(Duration.ZERO,
                         Duration.ofSeconds(5), Duration.ofSeconds(1)));
         Bukkit.getOnlinePlayers().forEach(player -> player.showTitle(title));
+        // Disable addons first, consumers before providers, so they save while the core database is still open.
+        for (String name : addonReloadOrder().reversed()) {
+            Bukkit.dispatchCommand(getConsoleSender(), "plugman disable " + name);
+        }
         reloadPluginInternal();
         sender.sendMessage(ChatColor.GREEN + "CaveCrawlers reloaded!");
         reloadAddonsInternal(sender);

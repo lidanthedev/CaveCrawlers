@@ -13,6 +13,7 @@ import me.lidan.cavecrawlers.items.ItemsManager;
 import me.lidan.cavecrawlers.items.abilities.AutoPortableShopAbility;
 import me.lidan.cavecrawlers.items.abilities.PortableShopAbility;
 import me.lidan.cavecrawlers.shop.editor.ShopItemEditor;
+import me.lidan.cavecrawlers.utils.Cooldown;
 import me.lidan.cavecrawlers.utils.MiniMessageUtils;
 import net.kyori.adventure.text.Component;
 import net.md_5.bungee.api.ChatColor;
@@ -26,9 +27,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Data
 public class ShopMenu implements ConfigurationSerializable {
+    private static final Cooldown<UUID> PURCHASE_COOLDOWN = new Cooldown<>(1000L);
+
     private String title;
     private List<ShopItem> shopItemList;
     private String id;
@@ -50,6 +54,10 @@ public class ShopMenu implements ConfigurationSerializable {
                         new ShopItemEditor(player, this, shopItem).open();
                         return;
                     }
+                    if (!tryStartPurchaseCooldown(player.getUniqueId())) {
+                        player.sendMessage(ChatColor.RED + "Slow down! You can only buy once per second.");
+                        return;
+                    }
                     if (event.isRightClick() && player.hasPermission("cavecrawlers.portableshop.auto")) {
                         portableShopCraft(player, shopItem, slotId);
                         return;
@@ -64,6 +72,19 @@ public class ShopMenu implements ConfigurationSerializable {
         }
         GuiItems.setupNextPreviousItems(gui, gui.getRows());
         return gui;
+    }
+
+    /**
+     * Limits shop purchases to one per second per player, so click spam cannot flood the server with items.
+     *
+     * @return false if the player bought something less than a second ago
+     */
+    static boolean tryStartPurchaseCooldown(UUID playerId) {
+        if (!PURCHASE_COOLDOWN.isCooldownFinished(playerId)) {
+            return false;
+        }
+        PURCHASE_COOLDOWN.startCooldown(playerId);
+        return true;
     }
 
     public void open(Player player) {

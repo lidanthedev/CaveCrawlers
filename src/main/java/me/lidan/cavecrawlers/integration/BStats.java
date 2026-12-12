@@ -2,6 +2,7 @@ package me.lidan.cavecrawlers.integration;
 
 import me.lidan.cavecrawlers.items.ItemsManager;
 import me.lidan.cavecrawlers.skills.SkillsManager;
+import me.lidan.cavecrawlers.storage.db.Database;
 import org.bstats.bukkit.Metrics;
 import org.bstats.charts.AdvancedPie;
 import org.bstats.charts.SimplePie;
@@ -25,8 +26,7 @@ public final class BStats {
 
     public static void start(JavaPlugin plugin) {
         Metrics metrics = new Metrics(plugin, PLUGIN_ID);
-        metrics.addCustomChart(new SimplePie("storage_type",
-                () -> plugin.getConfig().getString("database.type", "h2").toLowerCase()));
+        metrics.addCustomChart(new SimplePie("storage_type", () -> Database.getInstance().isMysql() ? "mysql" : "h2"));
         metrics.addCustomChart(new SingleLineChart("custom_items", () -> ItemsManager.getInstance().getKeys().size()));
         metrics.addCustomChart(new SingleLineChart("skills", () -> SkillsManager.getInstance().getSkillInfoMap().size()));
         metrics.addCustomChart(new AdvancedPie("addons", () -> addons(plugin.getName())));

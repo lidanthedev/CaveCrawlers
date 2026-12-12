@@ -65,6 +65,7 @@ dependencies {
     implementation("dev.dejvokep:boosted-yaml:1.3.7")
     implementation("dev.dejvokep:boosted-yaml-spigot:1.5")
     implementation("com.github.Robotv2:PlaceholderAnnotationLib:v1.1.0")
+    implementation("org.bstats:bstats-bukkit:3.2.1")
 
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -119,6 +120,7 @@ tasks.shadowJar {
     relocate("com.cryptomorin.xseries", "me.lidan.cavecrawlers.xseries")
     relocate("dev.dejvokep.boostedyaml", "me.lidan.cavecrawlers.boostedyaml")
     relocate("fr.robotv2.placeholderannotationlib", "me.lidan.cavecrawlers.placeholderannotationlib")
+    relocate("org.bstats", "me.lidan.cavecrawlers.bstats")
 }
 
 tasks.jar {

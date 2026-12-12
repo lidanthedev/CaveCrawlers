@@ -33,6 +33,7 @@ public class Database {
     @Getter
     private Jdbi jdbi;
     private final CopyOnWriteArrayList<PlayerDataSqlTable> playerDataTables = new CopyOnWriteArrayList<>();
+    @Getter
     private volatile boolean mysql;
     @Getter
     private volatile boolean available;

@@ -147,7 +147,12 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.processResources {
-    val props = mapOf("version" to project.version)
+    val version = project.version.toString()
+    val pluginVersion = if (version == "dev") {
+        val commit = providers.exec { commandLine("git", "rev-parse", "--short", "HEAD") }.standardOutput.asText.get().trim()
+        "$version+$commit"
+    } else version
+    val props = mapOf("version" to pluginVersion)
     inputs.properties(props)
     filteringCharset = "UTF-8"
     filesMatching("plugin.yml") {

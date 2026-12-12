@@ -7,6 +7,7 @@ import me.lidan.cavecrawlers.utils.MiniMessageUtils;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import java.util.HashMap;
@@ -72,7 +73,9 @@ public class ActionBarManager implements ActionBarAPI {
             placeholders.putIfAbsent(statType.name().toLowerCase(), String.valueOf((int) StatsManager.getInstance().getStats(player).get(statType).getValue()));
             placeholders.putIfAbsent(statType.name().toLowerCase() + "-icon", statType.getIcon());
         }
-        return MiniMessageUtils.miniMessage(formatCopy, placeholders);
+        ActionBarBuildEvent event = new ActionBarBuildEvent(player, MiniMessageUtils.miniMessage(formatCopy, placeholders));
+        Bukkit.getPluginManager().callEvent(event);
+        return event.getActionBar();
     }
 
     static Component absorptionReadout(double amount) {

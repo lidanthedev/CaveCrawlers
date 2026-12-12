@@ -612,7 +612,7 @@ public final class CaveCrawlers extends JavaPlugin implements CaveCrawlersAPI {
         }, 0, TICKS_TO_SECOND);
         long saveIntervalTicks = Math.max(1L, getConfig().getLong("database.save-interval", 30L)) * TICKS_TO_SECOND;
         getServer().getScheduler().runTaskTimerAsynchronously(this, bukkitTask -> {
-            log.info("Auto saving player data...");
+            if (getConfig().getBoolean("debug")) log.info("Auto saving player data...");
             PlayerSkillsManager.getInstance().saveAllAsync();
         }, saveIntervalTicks, saveIntervalTicks);
 

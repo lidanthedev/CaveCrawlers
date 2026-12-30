@@ -39,6 +39,12 @@ public class EntityData {
         return true;
     }
 
+    /**
+     * Called once when the entity is no longer tracked: death, despawn or chunk unload.
+     */
+    public void onRemove() {
+    }
+
     public void onDeath(EntityDeathEvent event) {
         if (!claimDeath()) return;
         Player player = entity.getKiller();

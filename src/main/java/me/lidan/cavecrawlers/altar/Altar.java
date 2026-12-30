@@ -138,14 +138,18 @@ public class Altar implements ConfigurationSerializable {
     }
 
     public void onSpawn(LivingEntity livingEntity) {
-        BossEntityData entityData = new BossEntityData(livingEntity);
+        // An unloaded boss resets the altar, so it must not come back from disk next to a new one
+        livingEntity.setPersistent(false);
+        BossEntityData entityData = new BossEntityData(livingEntity) {
+            @Override
+            public void onRemove() {
+                Bukkit.getScheduler().runTaskLater(CaveCrawlers.getInstance(), Altar.this::resetAltar, altarRechargeTime);
+            }
+        };
         for (Map.Entry<UUID, Integer> uuidIntegerEntry : playerPlacedMap.entrySet()) {
             entityData.addPoints(uuidIntegerEntry.getKey(), playerPointsMap.getOrDefault(uuidIntegerEntry.getKey(), uuidIntegerEntry.getValue() * pointsPerItem));
             entityData.addDamage(uuidIntegerEntry.getKey(), 1);
         }
-        entityData.addOnDeathRunnable(() -> {
-            Bukkit.getScheduler().runTaskLater(CaveCrawlers.getInstance(), this::resetAltar, altarRechargeTime);
-        });
         entityManager.setEntityData(livingEntity.getUniqueId(), entityData);
         playerPlacedMap.clear();
         playerPointsMap.clear();

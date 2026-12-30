@@ -563,7 +563,11 @@ version of `Drop`) to decide **which mob** to spawn.
 5. The spawns list is iterated in order — the first spawn that passes its chance roll is selected.
 6. Each player earns **points** based on how many items they contributed (`items placed × pointsPerItem`).
 7. The spawned entity is registered as a **boss** — it uses the Boss Drops system for loot distribution.
-8. After the boss dies, the altar **resets** after `altarRechargeTime` ticks, restoring the altar blocks.
+8. When the boss is gone (killed, despawned, or its chunk unloaded), the altar **resets** after `altarRechargeTime`
+   ticks, restoring the altar blocks. Items are not refunded once the boss has spawned.
+
+Altar bosses are never saved to disk, even if the MythicMobs mob sets `Persistent: true`: a boss whose chunk unloads is
+gone. Reloading altars refunds and resets any that are only partly filled, and every altar is reset on server startup.
 
 ### Altar Properties
 
@@ -578,7 +582,7 @@ version of `Drop`) to decide **which mob** to spawn.
 | `placeAnnounce`     | String            | ❌        | `null`             | Message key from `messages.yml` broadcast to the world when a player places an item.          |
 | `spawnAnnounce`     | String            | ❌        | `null`             | Message key from `messages.yml` broadcast to the world when the boss spawns.                  |
 | `pointsPerItem`     | Integer           | ❌        | `100`              | Points awarded per item placed. Used for boss drop point requirements.                        |
-| `altarRechargeTime` | Integer           | ❌        | `200`              | Ticks (20 ticks = 1 second) before the altar resets after the boss dies. Default: 10 seconds. |
+| `altarRechargeTime` | Integer           | ❌        | `200`              | Ticks (20 ticks = 1 second) before the altar resets once the boss is gone. Default: 10 seconds. |
 
 ### AltarDrop Properties
 

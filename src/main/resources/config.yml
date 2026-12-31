@@ -1,6 +1,7 @@
-version: "10" # DO NOT EDIT!
+version: "11" # DO NOT EDIT!
 server-id: "" # Deprecated. Each server process generates a fresh session ID for player-data locking.
 server-damage-multiplier: 1.0 # Global damage multiplier for all players
+projectiles-bypass-damage-cooldown: true # Let every arrow of a multi shot damage the same mob. false makes arrows wait for the attack cooldown
 debug: false # Log extra diagnostics, such as each player data autosave
 menu:
   type: command # simple or advanced or command to execute instead

@@ -13,6 +13,7 @@ import me.lidan.cavecrawlers.items.ItemsManager;
 import me.lidan.cavecrawlers.items.abilities.AutoPortableShopAbility;
 import me.lidan.cavecrawlers.items.abilities.PortableShopAbility;
 import me.lidan.cavecrawlers.shop.editor.ShopItemEditor;
+import me.lidan.cavecrawlers.utils.Cooldown;
 import me.lidan.cavecrawlers.utils.MiniMessageUtils;
 import net.kyori.adventure.text.Component;
 import net.md_5.bungee.api.ChatColor;
@@ -26,9 +27,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Data
 public class ShopMenu implements ConfigurationSerializable {
+    static final int MAX_PURCHASES_PER_SECOND = 4;
+    static final Cooldown<UUID> PURCHASE_WINDOW = new Cooldown<>(1000L);
+    private static final Map<UUID, Integer> PURCHASES_IN_WINDOW = new HashMap<>();
+
     private String title;
     private List<ShopItem> shopItemList;
     private String id;
@@ -50,6 +56,10 @@ public class ShopMenu implements ConfigurationSerializable {
                         new ShopItemEditor(player, this, shopItem).open();
                         return;
                     }
+                    if (!tryCountPurchase(player.getUniqueId())) {
+                        player.sendMessage(ChatColor.RED + "Slow down! You can only buy " + MAX_PURCHASES_PER_SECOND + " times per second.");
+                        return;
+                    }
                     if (event.isRightClick() && player.hasPermission("cavecrawlers.portableshop.auto")) {
                         portableShopCraft(player, shopItem, slotId);
                         return;
@@ -64,6 +74,19 @@ public class ShopMenu implements ConfigurationSerializable {
         }
         GuiItems.setupNextPreviousItems(gui, gui.getRows());
         return gui;
+    }
+
+    /**
+     * Limits shop purchases per second per player, so an auto clicker cannot flood the server with items.
+     *
+     * @return false if the player already used all purchases of the current second
+     */
+    static boolean tryCountPurchase(UUID playerId) {
+        if (PURCHASE_WINDOW.isCooldownFinished(playerId)) {
+            PURCHASE_WINDOW.startCooldown(playerId);
+            PURCHASES_IN_WINDOW.put(playerId, 0);
+        }
+        return PURCHASES_IN_WINDOW.merge(playerId, 1, Integer::sum) <= MAX_PURCHASES_PER_SECOND;
     }
 
     public void open(Player player) {

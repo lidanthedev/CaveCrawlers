@@ -48,6 +48,7 @@ import me.lidan.cavecrawlers.shop.ShopLoader;
 import me.lidan.cavecrawlers.shop.ShopMenu;
 import me.lidan.cavecrawlers.skills.*;
 import me.lidan.cavecrawlers.stats.*;
+import me.lidan.cavecrawlers.integration.BStats;
 import me.lidan.cavecrawlers.storage.PlayerSkillsManager;
 import me.lidan.cavecrawlers.storage.YamlMigrationTask;
 import me.lidan.cavecrawlers.storage.db.Database;
@@ -174,6 +175,7 @@ public final class CaveCrawlers extends JavaPlugin implements CaveCrawlersAPI {
         registerEvents();
 
         EntityManager.getInstance().startSweepTask();
+        BStats.start(this);
 
         loadDelayedData();
 

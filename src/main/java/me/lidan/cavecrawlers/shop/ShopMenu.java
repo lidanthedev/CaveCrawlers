@@ -31,7 +31,7 @@ import java.util.UUID;
 
 @Data
 public class ShopMenu implements ConfigurationSerializable {
-    static final int MAX_PURCHASES_PER_SECOND = 4;
+    private static final int MAX_PURCHASES_PER_SECOND = 4;
     static final Cooldown<UUID> PURCHASE_WINDOW = new Cooldown<>(1000L);
     private static final Map<UUID, Integer> PURCHASES_IN_WINDOW = new HashMap<>();
 
@@ -56,12 +56,12 @@ public class ShopMenu implements ConfigurationSerializable {
                         new ShopItemEditor(player, this, shopItem).open();
                         return;
                     }
-                    if (!tryCountPurchase(player.getUniqueId())) {
-                        player.sendMessage(ChatColor.RED + "Slow down! You can only buy " + MAX_PURCHASES_PER_SECOND + " times per second.");
-                        return;
-                    }
                     if (event.isRightClick() && player.hasPermission("cavecrawlers.portableshop.auto")) {
                         portableShopCraft(player, shopItem, slotId);
+                        return;
+                    }
+                    if (!tryCountPurchase(player.getUniqueId())) {
+                        player.sendMessage(ChatColor.RED + "Slow down! You can only buy " + MAX_PURCHASES_PER_SECOND + " times per second.");
                         return;
                     }
                     boolean buy = shopItem.buy(player);

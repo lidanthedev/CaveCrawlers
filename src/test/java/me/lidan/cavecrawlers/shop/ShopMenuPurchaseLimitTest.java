@@ -27,7 +27,7 @@ class ShopMenuPurchaseLimitTest {
     }
 
     private static void useAllPurchases(UUID player) {
-        for (int i = 0; i < ShopMenu.MAX_PURCHASES_PER_SECOND; i++) {
+        for (int i = 0; i < 4; i++) {
             assertTrue(ShopMenu.tryCountPurchase(player));
         }
     }

@@ -7,12 +7,14 @@ import dev.triumphteam.gui.guis.GuiItem;
 import dev.triumphteam.gui.guis.PaginatedGui;
 import lombok.Data;
 import lombok.NonNull;
+import me.lidan.cavecrawlers.CaveCrawlers;
 import me.lidan.cavecrawlers.gui.GuiItems;
 import me.lidan.cavecrawlers.items.ItemInfo;
 import me.lidan.cavecrawlers.items.ItemsManager;
 import me.lidan.cavecrawlers.items.abilities.AutoPortableShopAbility;
 import me.lidan.cavecrawlers.items.abilities.PortableShopAbility;
 import me.lidan.cavecrawlers.shop.editor.ShopItemEditor;
+import me.lidan.cavecrawlers.utils.Cooldown;
 import me.lidan.cavecrawlers.utils.MiniMessageUtils;
 import net.kyori.adventure.text.Component;
 import net.md_5.bungee.api.ChatColor;
@@ -26,9 +28,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Data
 public class ShopMenu implements ConfigurationSerializable {
+    static final Cooldown<UUID> PURCHASE_WINDOW = new Cooldown<>(1000L);
+    private static final Map<UUID, Integer> PURCHASES_IN_WINDOW = new HashMap<>();
+
     private String title;
     private List<ShopItem> shopItemList;
     private String id;
@@ -54,6 +60,11 @@ public class ShopMenu implements ConfigurationSerializable {
                         portableShopCraft(player, shopItem, slotId);
                         return;
                     }
+                    int maxPurchases = getMaxPurchasesPerSecond();
+                    if (!tryCountPurchase(player.getUniqueId(), maxPurchases)) {
+                        player.sendMessage(ChatColor.RED + "Slow down! Purchase limit: " + maxPurchases + " per second.");
+                        return;
+                    }
                     boolean buy = shopItem.buy(player);
                     if (!buy) {
                         player.sendMessage(ChatColor.RED + "You don't have the items or coins!");
@@ -64,6 +75,27 @@ public class ShopMenu implements ConfigurationSerializable {
         }
         GuiItems.setupNextPreviousItems(gui, gui.getRows());
         return gui;
+    }
+
+    private static int getMaxPurchasesPerSecond() {
+        return CaveCrawlers.getInstance().getConfig().getInt("shop.max-purchases-per-second", 4);
+    }
+
+    /**
+     * Limits shop purchases per second per player, so an auto clicker cannot flood the server with items.
+     *
+     * @param maxPurchases purchases allowed per second, 0 or less for no limit
+     * @return false if the player already used all purchases of the current second
+     */
+    static boolean tryCountPurchase(UUID playerId, int maxPurchases) {
+        if (maxPurchases <= 0) {
+            return true;
+        }
+        if (PURCHASE_WINDOW.isCooldownFinished(playerId)) {
+            PURCHASE_WINDOW.startCooldown(playerId);
+            PURCHASES_IN_WINDOW.put(playerId, 0);
+        }
+        return PURCHASES_IN_WINDOW.merge(playerId, 1, Integer::sum) <= maxPurchases;
     }
 
     public void open(Player player) {

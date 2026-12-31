@@ -52,11 +52,21 @@ public class AltarManager {
 
     public void reset() {
         for (Altar altar : altars.values()) {
-            altar.resetAltar();
+            try {
+                altar.resetAltar();
+            } catch (Exception e) {
+                log.error("Failed to reset altar {}", altar.getId(), e);
+            }
         }
     }
 
     public void clear() {
+        // Placements live only in memory, so a half-filled altar could never be completed after a reload
+        for (Altar altar : altars.values()) {
+            if (altar.getTotalPlaced() > 0) {
+                altar.resetAltar();
+            }
+        }
         altars.clear();
     }
 

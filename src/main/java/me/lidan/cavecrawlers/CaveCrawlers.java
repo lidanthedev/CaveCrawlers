@@ -203,6 +203,8 @@ public final class CaveCrawlers extends JavaPlugin implements CaveCrawlersAPI {
             public void run() {
                 long delayStart = System.currentTimeMillis();
                 registerFromDataDir();
+                // Restore altars left used by a crash
+                AltarManager.getInstance().reset();
                 MiningManager.getInstance().loadBrokenBlocks();
                 delayedDataReady.set(true);
                 runDatabaseReadyWorkIfPossible();

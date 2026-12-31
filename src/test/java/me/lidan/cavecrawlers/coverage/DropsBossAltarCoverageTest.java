@@ -11,11 +11,14 @@ import me.lidan.cavecrawlers.drops.EntityDrops;
 import me.lidan.cavecrawlers.drops.DropsManager;
 import me.lidan.cavecrawlers.drops.SimpleDrop;
 import me.lidan.cavecrawlers.entities.BossEntityData;
+import me.lidan.cavecrawlers.entities.EntityManager;
 import me.lidan.cavecrawlers.entities.LootShareEntityData;
 import me.lidan.cavecrawlers.items.ItemInfo;
 import me.lidan.cavecrawlers.items.ItemType;
 import me.lidan.cavecrawlers.items.ItemsManager;
 import me.lidan.cavecrawlers.items.Rarity;
+import me.lidan.cavecrawlers.listeners.EntityDeathListener;
+import me.lidan.cavecrawlers.listeners.EntityRemoveListener;
 import me.lidan.cavecrawlers.objects.ConfigMessage;
 import me.lidan.cavecrawlers.test.MockCaveCrawlers;
 import me.lidan.cavecrawlers.stats.Stats;
@@ -27,7 +30,9 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -57,6 +62,7 @@ import static org.mockito.Mockito.when;
 class DropsBossAltarCoverageTest {
     private MockCaveCrawlers context;
     private ItemsManager itemsManager;
+    private Location altarLocation;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -308,6 +314,92 @@ class DropsBossAltarCoverageTest {
     }
 
     @Test
+    void altarComesBackOnceWhenBossDespawnsOrItsChunkUnloads() {
+        LivingEntity boss = summonedBoss();
+
+        new EntityRemoveListener().onEntityRemove(new EntityRemoveEvent(boss, EntityRemoveEvent.Cause.UNLOAD));
+
+        assertAltarResetsAfterRechargeOnlyOnce(boss);
+        verify(boss).setPersistent(false);
+    }
+
+    @Test
+    void altarComesBackOnceWhenBossDiesWithoutPlayerKiller() {
+        LivingEntity boss = summonedBoss();
+
+        new EntityDeathListener().onEntityDeath(new EntityDeathEvent(boss,
+                mock(org.bukkit.damage.DamageSource.class), new ArrayList<>(), 0));
+
+        assertAltarResetsAfterRechargeOnlyOnce(boss);
+    }
+
+    @Test
+    void altarComesBackOnceWhenPlayerKillsBoss() {
+        LivingEntity boss = summonedBoss();
+        Player killer = context.server().addPlayer("altar-killer");
+        when(boss.getKiller()).thenReturn(killer);
+        EntityDamageEvent damage = mock(EntityDamageEvent.class);
+        when(damage.getCause()).thenReturn(EntityDamageEvent.DamageCause.ENTITY_ATTACK);
+        when(boss.getLastDamageCause()).thenReturn(damage);
+
+        new EntityDeathListener().onEntityDeath(new EntityDeathEvent(boss,
+                mock(org.bukkit.damage.DamageSource.class), new ArrayList<>(), 0));
+
+        assertAltarResetsAfterRechargeOnlyOnce(boss);
+    }
+
+    @Test
+    void sweepBringsAltarBackWhenRemovalEventWasMissed() {
+        LivingEntity boss = summonedBoss();
+        when(boss.isValid()).thenReturn(false);
+
+        EntityManager.getInstance().sweep();
+
+        assertAltarResetsAfterRechargeOnlyOnce(boss);
+    }
+
+    @Test
+    void clearingAltarsRefundsAndResetsHalfFilledOnes() {
+        ItemInfo item = item("ALTAR_ITEM");
+        Player player = context.server().addPlayer("altar-reload");
+        Location first = new Location(context.server().addSimpleWorld("altar-reload-world"), 0, 64, 0);
+        Location second = first.clone().add(1, 0, 0);
+        first.getBlock().setType(Material.END_PORTAL_FRAME);
+        second.getBlock().setType(Material.END_PORTAL_FRAME);
+        ItemStack stack = tagged(item, 1);
+        player.getInventory().setItemInMainHand(stack);
+        Altar altar = new Altar(List.of(first, second), first, List.of(new NoSpawnDrop()), item,
+                Material.END_PORTAL_FRAME, Material.BEDROCK, null, null, 100, 200);
+        AltarManager.getInstance().registerAltar("reload", altar);
+        altar.onPlayerInteract(new PlayerInteractEvent(player, Action.RIGHT_CLICK_BLOCK, stack,
+                first.getBlock(), BlockFace.UP));
+        assertEquals(Material.BEDROCK, first.getBlock().getType());
+
+        AltarManager.getInstance().clear();
+
+        assertEquals(Material.END_PORTAL_FRAME, first.getBlock().getType());
+        assertEquals(1, itemsManager.getAllItems(player).getOrDefault(item, 0));
+    }
+
+    @Test
+    void resettingAltarsContinuesPastBrokenOne() {
+        Location location = new Location(context.server().addSimpleWorld("altar-startup"), 0, 64, 0);
+        location.getBlock().setType(Material.BEDROCK);
+        Altar broken = new Altar();
+        broken.setAltarLocations(null);
+        Altar altar = new Altar();
+        altar.setAltarLocations(List.of(location));
+        // Broken altars on both sides of the healthy one, whatever the map order
+        AltarManager.getInstance().registerAltar("a", broken);
+        AltarManager.getInstance().registerAltar("b", altar);
+        AltarManager.getInstance().registerAltar("c", broken);
+
+        AltarManager.getInstance().reset();
+
+        assertEquals(Material.END_PORTAL_FRAME, location.getBlock().getType());
+    }
+
+    @Test
     void altarManagerMatchesLocationAndCanonicalItemIdentity() {
         ItemInfo item = item("ALTAR_ITEM");
         Location location = new Location(context.server().addSimpleWorld("altar-manager"), 1, 64, 1);
@@ -330,6 +422,31 @@ class DropsBossAltarCoverageTest {
         assertEquals(DropType.MOB, copy.getType());
         assertEquals(100D, copy.getChance());
         assertEquals("Zombie", copy.getValue());
+    }
+
+    private LivingEntity summonedBoss() {
+        altarLocation = new Location(context.server().addSimpleWorld("altar-boss"), 0, 64, 0);
+        altarLocation.getBlock().setType(Material.BEDROCK);
+        LivingEntity boss = mock(LivingEntity.class);
+        when(boss.getUniqueId()).thenReturn(UUID.randomUUID());
+        when(boss.isValid()).thenReturn(true);
+        new Altar(List.of(altarLocation), altarLocation, List.of(), null,
+                Material.END_PORTAL_FRAME, Material.BEDROCK, null, null, 100, 200).onSpawn(boss);
+        return boss;
+    }
+
+    private void assertAltarResetsAfterRechargeOnlyOnce(LivingEntity boss) {
+        // The server fires a removal event after a death too; a tick later, so a second reset would show
+        context.server().getScheduler().performTicks(1);
+        new EntityRemoveListener().onEntityRemove(new EntityRemoveEvent(boss, EntityRemoveEvent.Cause.DEATH));
+        context.server().getScheduler().performTicks(198);
+        assertEquals(Material.BEDROCK, altarLocation.getBlock().getType());
+        context.server().getScheduler().performTicks(1);
+        assertEquals(Material.END_PORTAL_FRAME, altarLocation.getBlock().getType());
+
+        altarLocation.getBlock().setType(Material.BEDROCK);
+        context.server().getScheduler().performTicks(400);
+        assertEquals(Material.BEDROCK, altarLocation.getBlock().getType());
     }
 
     private ItemInfo item(String id) {

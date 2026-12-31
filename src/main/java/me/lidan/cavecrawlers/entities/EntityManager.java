@@ -67,13 +67,20 @@ public class EntityManager implements EntityAPI {
     }
 
     public void onEntityRemove(Entity entity) {
-        entityDataMap.remove(entity.getUniqueId());
+        EntityData data = entityDataMap.remove(entity.getUniqueId());
+        if (data != null) {
+            data.onRemove();
+        }
     }
 
     public void sweep() {
         entityDataMap.entrySet().removeIf(entry -> {
             EntityData data = entry.getValue();
-            return data.entity == null || data.entity.isDead() || !data.entity.isValid();
+            boolean gone = data.entity == null || data.entity.isDead() || !data.entity.isValid();
+            if (gone) {
+                data.onRemove();
+            }
+            return gone;
         });
     }
 

@@ -7,6 +7,7 @@ import dev.triumphteam.gui.guis.GuiItem;
 import dev.triumphteam.gui.guis.PaginatedGui;
 import lombok.Data;
 import lombok.NonNull;
+import me.lidan.cavecrawlers.CaveCrawlers;
 import me.lidan.cavecrawlers.gui.GuiItems;
 import me.lidan.cavecrawlers.items.ItemInfo;
 import me.lidan.cavecrawlers.items.ItemsManager;
@@ -31,7 +32,6 @@ import java.util.UUID;
 
 @Data
 public class ShopMenu implements ConfigurationSerializable {
-    private static final int MAX_PURCHASES_PER_SECOND = 4;
     static final Cooldown<UUID> PURCHASE_WINDOW = new Cooldown<>(1000L);
     private static final Map<UUID, Integer> PURCHASES_IN_WINDOW = new HashMap<>();
 
@@ -60,8 +60,9 @@ public class ShopMenu implements ConfigurationSerializable {
                         portableShopCraft(player, shopItem, slotId);
                         return;
                     }
-                    if (!tryCountPurchase(player.getUniqueId())) {
-                        player.sendMessage(ChatColor.RED + "Slow down! You can only buy " + MAX_PURCHASES_PER_SECOND + " times per second.");
+                    int maxPurchases = getMaxPurchasesPerSecond();
+                    if (!tryCountPurchase(player.getUniqueId(), maxPurchases)) {
+                        player.sendMessage(ChatColor.RED + "Slow down! Purchase limit: " + maxPurchases + " per second.");
                         return;
                     }
                     boolean buy = shopItem.buy(player);
@@ -76,17 +77,25 @@ public class ShopMenu implements ConfigurationSerializable {
         return gui;
     }
 
+    private static int getMaxPurchasesPerSecond() {
+        return CaveCrawlers.getInstance().getConfig().getInt("shop.max-purchases-per-second", 4);
+    }
+
     /**
      * Limits shop purchases per second per player, so an auto clicker cannot flood the server with items.
      *
+     * @param maxPurchases purchases allowed per second, 0 or less for no limit
      * @return false if the player already used all purchases of the current second
      */
-    static boolean tryCountPurchase(UUID playerId) {
+    static boolean tryCountPurchase(UUID playerId, int maxPurchases) {
+        if (maxPurchases <= 0) {
+            return true;
+        }
         if (PURCHASE_WINDOW.isCooldownFinished(playerId)) {
             PURCHASE_WINDOW.startCooldown(playerId);
             PURCHASES_IN_WINDOW.put(playerId, 0);
         }
-        return PURCHASES_IN_WINDOW.merge(playerId, 1, Integer::sum) <= MAX_PURCHASES_PER_SECOND;
+        return PURCHASES_IN_WINDOW.merge(playerId, 1, Integer::sum) <= maxPurchases;
     }
 
     public void open(Player player) {

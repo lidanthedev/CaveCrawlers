@@ -136,7 +136,7 @@ Configuration and content live under `plugins/CaveCrawlers/`:
 
 | Path | Contents |
 | --- | --- |
-| `config.yml` | Gameplay defaults, action bar, loot sharing, mining, and database settings |
+| `config.yml` | Gameplay defaults, action bar, loot sharing, mining, shop purchase limit, and database settings |
 | `messages.yml` | Configurable messages |
 | `items/` | Custom item definitions |
 | `shops/` | Shop definitions |

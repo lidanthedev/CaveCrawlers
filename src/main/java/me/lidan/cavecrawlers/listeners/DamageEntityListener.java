@@ -67,6 +67,10 @@ public class DamageEntityListener implements Listener {
         return plugin.getConfig().getDouble("server-damage-multiplier", 1);
     }
 
+    private boolean isProjectileBypassingCooldown() {
+        return CaveCrawlers.getInstance().getConfig().getBoolean("projectiles-bypass-damage-cooldown", true);
+    }
+
     @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGHEST)
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
         if (event.getDamager() instanceof Player player) {
@@ -97,6 +101,12 @@ public class DamageEntityListener implements Listener {
     private void onPlayerDamageMobProjectile(EntityDamageByEntityEvent event, Projectile projectile, Player player, Mob mob){
         if (event.getCause() != EntityDamageEvent.DamageCause.PROJECTILE) {
             onPlayerDamageMob(event, player, mob);
+            return;
+        }
+        // Vanilla hit immunity would swallow the other arrows of a multi shot.
+        mob.setMaximumNoDamageTicks(0);
+        if (!isProjectileBypassingCooldown() && !DamageManager.getInstance().canAttack(player, mob)) {
+            event.setCancelled(true);
             return;
         }
         player.playSound(player, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1, 1);

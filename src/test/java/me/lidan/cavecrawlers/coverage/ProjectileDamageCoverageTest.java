@@ -89,6 +89,37 @@ class ProjectileDamageCoverageTest {
         assertEquals(7D, resolved.getValue().getDamage());
     }
 
+    @ParameterizedTest
+    @CsvSource({"true, 3", "false, 1"})
+    void configDecidesIfEveryArrowDamagesTheSameMob(boolean bypass, int expectedHits) {
+        context.plugin().getConfig().set("projectiles-bypass-damage-cooldown", bypass);
+        DamageCalculation calculation = mock(DamageCalculation.class);
+        when(calculation.calculate()).thenReturn(12D);
+        ProjectileSource source = mock(ProjectileSource.class);
+        Arrow projectile = mock(Arrow.class);
+        when(projectile.getPersistentDataContainer()).thenReturn(player.getPersistentDataContainer());
+        when(projectile.getShooter()).thenReturn(player);
+        when(source.launchProjectile(Arrow.class)).thenReturn(projectile);
+        Mob target = mock(Mob.class);
+        when(target.getUniqueId()).thenReturn(UUID.randomUUID());
+        EntityDamageByEntityEvent hit = mock(EntityDamageByEntityEvent.class);
+        when(hit.getDamager()).thenReturn(projectile);
+        when(hit.getEntity()).thenReturn(target);
+        when(hit.getCause()).thenReturn(DamageCause.PROJECTILE);
+
+        try (var bukkit = mockStatic(Bukkit.class, CALLS_REAL_METHODS);
+             var holograms = mockStatic(Holograms.class)) {
+            bukkit.when(Bukkit::getPluginManager).thenReturn(mock(PluginManager.class));
+            DamageManager.getInstance().launchProjectile(source, Arrow.class, calculation);
+            DamageEntityListener listener = new DamageEntityListener();
+            for (int i = 0; i < 3; i++) listener.onEntityDamageByEntity(hit);
+        }
+
+        verify(target, times(3)).setMaximumNoDamageTicks(0);
+        verify(hit, times(expectedHits)).setDamage(12D);
+        verify(hit, times(3 - expectedHits)).setCancelled(true);
+    }
+
     @Test void nonProjectileResolutionKeepsTheCalculationBasedAbilityCheck() throws Exception {
         Mob target = mock(Mob.class);
         when(target.getUniqueId()).thenReturn(UUID.randomUUID());
